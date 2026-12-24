@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <!-- タブに出る作品名 -->
+    <title>避けろ！</title>
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+  </head>
+  <body>
+
+    <a-scene xr-mode-ui="XRMode: xr">
+      <!-- ===== 環境（空・床）：AR（パススルー）では親ごと隠れる ===== -->
+      <a-assets>
+         <img id="photo9" src="104_20261023165633.png">
+         
+        </a-assets>
+       <a-entity position="0 0 -5">
+          <a-plane src="#photo9" width="10" height="10">
+          </a-plane>
+       </a-entity>
+      <!-- ===== 光 ===== -->
+      
+      <!-- ===== ここから作品（1 ＝ 1 m。床は y ＝ 0，目の高さは 1.6） ===== -->
+      <a-box position="0 2 0" width="6" height="0.3" depth="0.3" color="#555"></a-box>
+      <a-box position="0 -2 0" width="6" height="0.3" depth="0.3" color="#555"></a-box>
+      <a-box id="player" position="0 0 0" width="0.4" height="0.4" depth="0.4" color="#4CAF50"></a-box>
+      <a-entity id="obstacles"></a-entity>
+
+       <script>
+    const player = document.querySelector('#player');
+    const obstacles = document.querySelector('#obstacles');
+
+    let px = 0;     
+    let py = 0;     
+    let speed = 0.05;
+    let gameOver = false;
+    let cleared = 0; 
+
+    // キーボード操作（上下左右）
+    window.addEventListener('keydown', e => {
+      if (gameOver) return;
+      if (e.key === 'ArrowLeft') px -= 0.2;
+      if (e.key === 'ArrowRight') px += 0.2;
+      if (e.key === 'ArrowUp') py += 0.2;
+      if (e.key === 'ArrowDown') py -= 0.2;
+      py = Math.max(-1.7, Math.min(1.7, py)); // 壁内に制限
+    });
+
+    window.addEventListener('touchstart', e => {
+      if (gameOver) return;
+      const x = e.touches[0].clientX;
+      const y = e.touches[0].clientY;
+
+      if (x < window.innerWidth / 2) px -= 0.2;
+      else px += 0.2;
+
+      if (y < window.innerHeight / 2) py += 0.2;
+      else py -= 0.2;
+
+      py = Math.max(-1.7, Math.min(1.7, py));
+    });
+
+    // 障害物生成
+    function spawnObstacle() {
+      const x = (Math.random() * 4) - 2;
+      const y = (Math.random() * 3) - 1.5;
+      const box = document.createElement('a-box');
+      box.setAttribute('position', `${x} ${y} -4`);
+      box.setAttribute('width', '0.4');
+      box.setAttribute('height', '0.4');
+      box.setAttribute('depth', '0.4');
+      box.setAttribute('color', '#E53935');
+      obstacles.appendChild(box);
+    }
+
+    setInterval(spawnObstacle, 800);
+
+    // 毎フレーム更新
+    AFRAME.registerComponent('game-loop', {
+      tick: function () {
+        if (gameOver) return;
+
+        // プレイヤー位置更新
+        player.setAttribute('position', `${px} ${py} 0`);
+
+        // 障害物処理
+        obstacles.childNodes.forEach(box => {
+          const pos = box.getAttribute('position');
+          pos.z += speed;
+          box.setAttribute('position', pos);
+
+          if (Math.abs(pos.x - px) < 0.4 &&
+              Math.abs(pos.y - py) < 0.4 &&
+              Math.abs(pos.z - 0) < 0.4) {
+            gameOver = true;
+            alert("ゲームオーバー");
+          }
+
+          // 画面外 → よけた判定
+          if (pos.z > 2) {
+            cleared++;
+            box.remove();
+
+            if (cleared >= 100) {
+              gameOver = true;
+              alert("ゲームクリア! 100 個よけました！");
+            }
+          }
+        });
+      }
+    });
+
+    document.querySelector('a-scene').setAttribute('game-loop', '');
+  </script>
+    <!-- ===== ここまで作品 ===== -->
+      <!-- 操作 ①：PC・スマホ（マウス／タップでクリック） -->
+      <a-entity cursor="rayOrigin: mouse" raycaster="objects: .clickable"></a-entity>
+      <!-- 操作 ②：Quest（左右のコントローラーからレーザー。人差し指のトリガー＝クリック） -->
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 10"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 10"></a-entity>
+      <!-- カメラ：VR では頭の位置と向きで上書きされる -->
+      <a-entity camera position="4 1.4 4" camera rotation="0 15 0"></a-entity>
+    </a-scene>
+  </body>
+</html>
